@@ -19,6 +19,24 @@ class AFD(AF):
     def minimize(self):
         """Minimiza el autómata."""
         raise NotImplementedError
+    
+    # lo hicimos nosotros, los pibes cantina
+    def acepta(self,word:str)-> bool: 
+            # ej: de transitions ( dict de dicts) -> {'q0': {'a': 'q1', 'b': 'q0'}}
+
+        """Devuelve True si el autómata acepta la palabra dada, False en caso contrario."""
+        current_state = self.initial_state
+        for char in word:
+            if char not in self.alphabet:
+                return False
+            # si el estado ni tiene al char en sus transiciones:
+            if char not in self.transitions[current_state]:
+                return False
+            # o bien si lo tiene, avanzo al siguiente estado
+            current_state = self.transitions[current_state][char]
+            #si llegamos a uno final devolvemos
+        return current_state in self.final_states      
+
 
     def _rename_state_in_transitions(self, old_name: Hashable, new_name: Hashable):
         """Renombra un estado dentro de las transiciones del autómata."""

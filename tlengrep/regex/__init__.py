@@ -27,7 +27,10 @@ class RegEx(ABC):
 
     def match(self, word: str) -> bool:
         """Indica si la expresión regular acepta la cadena dada."""
-        raise NotImplementedError
+        afnd = self.to_afnd()
+        afd = afnd.determinize()
+        return afd.acepta(word)
+    # faltaria hacer el metodo acepta
 
     @abstractmethod
     def to_afnd(self) -> AFND:
@@ -50,7 +53,14 @@ class Empty(RegEx):
         return False
 
     def to_afnd(self) -> AFND:
-        raise NotImplementedError
+        afnd = AFND()
+        s0 = "q0"
+        s1 = "q1"
+        afnd.add_state(s0)
+        afnd.add_state(s1,True) 
+        # no se si es (s1, Final = True) o si es (s1, True)
+        afnd.mark_initial_state(s0)
+        return afnd
 
     def _atomic(self):
         return True
@@ -66,7 +76,11 @@ class Lambda(RegEx):
         return word == ""
 
     def to_afnd(self) -> AFND:
-        raise NotImplementedError
+        afnd = AFND()
+        s0 = "q0"
+        afnd.add_state(s0,True)
+        afnd.mark_initial_state(s0)
+        return afnd
 
     def _atomic(self):
         return True
@@ -86,7 +100,14 @@ class Char(RegEx):
         return word == self.char
 
     def to_afnd(self) -> AFND:
-        raise NotImplementedError
+        afnd = AFND()
+        s0 = "q0"
+        s1 = "q1"
+        afnd.add_state(s0)
+        afnd.add_state(s1,True)
+        afnd.mark_initial_state(s0)
+        afnd.add_transition(s0, s1, self.char)
+        return afnd
 
     def _atomic(self):
         return True
@@ -109,7 +130,22 @@ class Concat(RegEx):
         return False
 
     def to_afnd(self) -> AFND:
-        raise NotImplementedError
+        afnd1 = self.exp1.to_afnd()
+        afnd2 = self.exp2.to_afnd()
+        finales = afnd1.final_states
+        # afnd1.final_states.copy() ?
+
+        for state in finales:
+            afnd1.add_transition(state, afnd2.initial_state, afnd2.SpecialSymbol.Lambda)
+            afnd1.final_states.remove(state)
+        
+        afnd1.final_states = afnd2.final_states
+        afnd1.states |= afnd2.states
+        afnd1.transitions.update(afnd2.transitions)
+        # quizas se pisen los key values del 1 con el 2 y haya que renombrar los estados del 2
+        afnd1.alphabet |= afnd2.alphabet
+
+        return afnd1
 
     def _atomic(self):
         return False
@@ -130,8 +166,37 @@ class Union(RegEx):
         return self.exp1.naive_match(word) or self.exp2.naive_match(word)
 
     def to_afnd(self) -> AFND:
-        raise NotImplementedError
+        afnd1 = self.exp1.to_afnd()
+        afnd2 = self.exp2.to_afnd()
+        afnd = AFND()
 
+        # Nuevo estado inicial
+        s0 = "q0"
+        s1 = "q1"
+        afnd.add_state(s0)
+        afnd.add_state(s1,True)
+        afnd.mark_initial_state(s0)
+
+        afnd.add_transition(s0, afnd1.initial_state, afnd.SpecialSymbol.Lambda)
+        afnd.add_transition(s0, afnd2.initial_state, afnd.SpecialSymbol.Lambda)
+
+        finales1 = afnd1.final_states
+        finales2 = afnd2.final_states
+
+        for f in finales1 | finales2:
+            afnd.add_transition(f, s1, afnd.SpecialSymbol.Lambda)
+            afnd.add_transition(f, s1, afnd.SpecialSymbol.Lambda)
+
+        for s in afnd1.states | afnd2.states:
+            afnd.add_state(s, final=(s in afnd1.final_states or s in afnd2.final_states))
+            afnd.transitions.update(afnd1.transitions)
+            afnd.transitions.update(afnd2.transitions)
+            afnd.alphabet |= afnd1.alphabet | afnd2.alphabet
+
+        # quizas se pisen los key values del 1 con el 2 y haya que renombrar los estados del 1 y 2
+
+        return afnd
+    
     def _atomic(self):
         return False
 
@@ -155,7 +220,30 @@ class Star(RegEx):
         return False
 
     def to_afnd(self) -> AFND:
-        raise NotImplementedError
+        af_sub = self.exp.to_afnd()
+        af = AFND()
+        s0 = "q0"
+        s_final = "qf"
+        af.add_state(s0)
+        af.add_state(s_final,True)
+        af.mark_initial_state(s0)
+
+        # Copiamos estados y transiciones del sub-AFND
+        for s in af_sub.states:
+            af.add_state(s, final=(s in af_sub.final_states))
+
+        af.transitions.update(af_sub.transitions)
+        af.alphabet |= af_sub.alphabet
+
+        # Conectamos con λ
+        af.add_transition(s0, s_final, af.SpecialSymbol.Lambda)
+        af.add_transition(s0, af_sub.initial_state, af.SpecialSymbol.Lambda)
+
+        for f in af_sub.final_states:
+            af.add_transition(f, s_final, af.SpecialSymbol.Lambda)
+            af.add_transition(f, af_sub.initial_state, af.SpecialSymbol.Lambda)
+        
+        return af
 
     def _atomic(self):
         return False
@@ -179,7 +267,8 @@ class Plus(RegEx):
         return False
 
     def to_afnd(self) -> AFND:
-        raise NotImplementedError
+           # E+ = E E*
+        return Concat(self.exp, Star(self.exp)).to_afnd()
 
     def _atomic(self) -> bool:
         return False

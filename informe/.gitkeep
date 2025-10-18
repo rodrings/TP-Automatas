@@ -1,0 +1,40 @@
+<!-- El flujo seria:
+
+Leer una expresión regular
+
+Convertirla en un AFD mínimo
+
+Ese AFD “representa” el lenguaje que describe la ER
+
+Leer un archivo de texto (línea por línea)
+
+Pasar cada línea por el AFD para ver si la acepta o no
+
+Printear solo las líneas aceptadas
+
+---
+
+Lo primero que hacemos es convertir las expresiones regulares en afnd:
+
+Clase Empty	-> AFND sin transiciones ni estados finales
+
+Clase Lambda -> AFND con un solo estado inicial y final con transición lambda.
+
+Char(a)	-> AFND con una transición con el símbolo 'a'.
+
+Concat	-> Concat dos AFNDs (conectando final de A con inicial de B).
+
+Union	->  un nuevo estado inicial con lambda hacia los iniciales de cada sub-AFND.
+
+Star -> un nuevo estado inicial y final, con lambda hacia el sub-AFND y de vuelta.
+
+Plus -> Igual que Star, pero sin el lambda directo al final (obliga al menos una repetición).
+
+---
+
+Primero en _init_.py completamos los metodos to_afnd()
+
+Despues en afd.py creamos el metodo acepta() para ver si un afd reconoce una cierta palabra
+
+
+ -->
