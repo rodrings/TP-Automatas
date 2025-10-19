@@ -37,4 +37,15 @@ Primero en _init_.py completamos los metodos to_afnd()
 Despues en afd.py creamos el metodo acepta() para ver si un afd reconoce una cierta palabra
 
 
- -->
+ ---
+Hacemos determinize():
+
+En un AFND, desde un estado p con símbolo a podés tener varias transiciones o transiciones epsilon (λ) que te llevan a varios estados al mismo tiempo.
+
+Un AFD, en cambio, debe tener una sola transición por símbolo desde cada estado.
+
+Asi que hacemos primero hacemos la funcion para la clausura_lambda() para usar en determinize()
+
+para saber todos los estados alcanzables desde un conjunto S de estados por λ
+
+Recibe un set de estados y devuelve otro set: todos los estados alcanzables desde esos estados usando solo transiciones λ. Por ej: epsilon_closure({q0})  → {q0, q1, q2}

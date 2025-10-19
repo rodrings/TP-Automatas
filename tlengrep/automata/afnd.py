@@ -27,6 +27,25 @@ class AFND(AF):
         if char is not SpecialSymbol.Lambda:
             self.alphabet.add(char)
 
+    def clausura_lambda(self, states):
+
+        """
+        Devuelve el conjunto de estados alcanzables desde 'states' mediante transiciones lambda.
+        Inicialmente, cada estado se considera alcanzable desde sí mismo (sin moverse).
+        """
+        res = set(states)
+        """una pila para ir recorriendo los estdos, inicialemente con los estados dados y luego vamos acumulando a medida que econtramos nuevos conjuntos de estados"""
+        stack = list(states)
+        while stack:
+            s = stack.pop()
+            # busca todas las transiciones lambda desde el estado s
+            for nxt in self.transitions.get(s, {}).get(SpecialSymbol.Lambda, set()):
+                if nxt not in res:
+                    res.add(nxt)
+                    stack.append(nxt)
+        return res
+
+
     def determinize(self) -> AFD:
         """Determiniza el autómata."""
         raise NotImplementedError
