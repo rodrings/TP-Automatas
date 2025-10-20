@@ -33,22 +33,66 @@ class AFND(AF):
         Devuelve el conjunto de estados alcanzables desde 'states' mediante transiciones lambda.
         Inicialmente, cada estado se considera alcanzable desde sí mismo (sin moverse).
         """
-        res = set(states)
-        """una pila para ir recorriendo los estdos, inicialemente con los estados dados y luego vamos acumulando a medida que econtramos nuevos conjuntos de estados"""
+        conj = set(states)
+        # usamos una pila para ir popeando los estdos, inicialemente con los estados dados y luego vamos acumulando a medida que econtramos nuevos conjuntos 
         stack = list(states)
         while stack:
             s = stack.pop()
             # busca todas las transiciones lambda desde el estado s
             for nxt in self.transitions.get(s, {}).get(SpecialSymbol.Lambda, set()):
-                if nxt not in res:
-                    res.add(nxt)
+                if nxt not in conj:
+                    conj.add(nxt)
                     stack.append(nxt)
-        return res
+        return conj
 
 
     def determinize(self) -> AFD:
         """Determiniza el autómata."""
-        raise NotImplementedError
+        afd = AFD()
+        # clausura lambda del inicial del AFND
+        clausura_ini = frozenset(self.clausura_lambda({self.initial_state}))
+        afd.add_state(clausura_ini)
+        afd.mark_initial_state(clausura_ini)
+
+        # Si el conjunto inicial contiene algún estado final del AFND, también es final
+        if any(s in self.final_states for s in clausura_ini):
+            afd.final_states.add(clausura_ini)
+
+        pendientes = [clausura_ini]
+        afd.alphabet = set(self.alphabet)  # copiamos el alfabeto (sin λ)
+
+        # Mientras haya conjuntos 
+        while pendientes:
+            actual = pendientes.pop()
+
+            for simbolo in self.alphabet:
+                # alcanzables por 'simbolo' desde cualquiera en 'actual'
+                alcanzables = set()
+                for estado in actual:
+                    # unimos
+                    alcanzables |= self.transitions.get(estado, {}).get(simbolo, set())
+
+                # Clausura lambda de esos estados alcanzables
+                nuevo_conjunto = frozenset(self.clausura_lambda(alcanzables))
+
+                if not nuevo_conjunto:
+                    continue  # no hay transición válida para ese símbolo
+
+                # Si este conjunto no existe aún, lo agregamos al AFD
+                if nuevo_conjunto not in afd.states:
+                    afd.add_state(nuevo_conjunto)
+                    # apliamos para procesar luego
+                    pendientes.append(nuevo_conjunto)
+
+                    # Si contiene algún estado final del AFND, también es final
+                    if any(s in self.final_states for s in nuevo_conjunto):
+                        afd.final_states.add(nuevo_conjunto)
+
+                # Agregamos la transición al AFD
+                afd.add_transition(actual, nuevo_conjunto, simbolo)
+
+            return afd
+        
 
     def _rename_state_in_transitions(self, old_name: Hashable, new_name: Hashable):
         """Renombra un estado dentro de las transiciones del autómata."""
