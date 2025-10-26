@@ -91,7 +91,7 @@ class AFND(AF):
                 # Agregamos la transición al AFD
                 afd.add_transition(actual, nuevo_conjunto, simbolo)
 
-            return afd
+        return afd
         
 
     def _rename_state_in_transitions(self, old_name: Hashable, new_name: Hashable):
