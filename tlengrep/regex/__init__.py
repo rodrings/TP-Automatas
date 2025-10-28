@@ -134,7 +134,7 @@ class Concat(RegEx):
     def to_afnd(self) -> AFND:
         afnd1 = self.exp1.to_afnd()
         afnd2 = self.exp2.to_afnd()
-        afnd2.normalize_states()
+        
 
         finales = afnd1.final_states.copy()
 
@@ -146,7 +146,7 @@ class Concat(RegEx):
         afnd1.states |= afnd2.states
         afnd1.transitions.update(afnd2.transitions)
         afnd1.alphabet |= afnd2.alphabet
-
+        afnd1.normalize_states()
         return afnd1
 
     def _atomic(self):
