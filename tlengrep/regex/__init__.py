@@ -147,9 +147,6 @@ class Concat(RegEx):
         afnd1.transitions.update(afnd2.transitions)
         afnd1.alphabet |= afnd2.alphabet
 
-        afnd1.normalize_states()
-
-
         return afnd1
 
     def _atomic(self):
@@ -177,7 +174,7 @@ class Union(RegEx):
         
         # Normalizamos ambos autómatas antes de combinarlos
         afnd1.normalize_states()
-        afnd2.normalize_states()
+    
         afnd = AFND()
 
         # Nuevo estado inicial
@@ -216,7 +213,6 @@ class Union(RegEx):
 
 
         # Normalizamos el autómata final
-        afnd.normalize_states()
         return afnd
     
     def _atomic(self):
@@ -267,7 +263,6 @@ class Star(RegEx):
             af.add_transition(f, s_final, SpecialSymbol.Lambda)
             af.add_transition(f, af_sub.initial_state, SpecialSymbol.Lambda)
         
-        af.normalize_states()
 
         return af
 

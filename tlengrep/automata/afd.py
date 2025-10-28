@@ -17,8 +17,77 @@ class AFD(AF):
         self.alphabet.add(char)
 
     def minimize(self):
-        """Minimiza el autómata."""
-        raise NotImplementedError
+        """Minimiza el autómata determinístico usando el algoritmo clásico de partición."""
+
+        # Si no hay estados o solo hay uno, no hay nada que minimizar
+        if not self.states or len(self.states) == 1:
+            return self
+
+        #  Partición inicial: finales y no finales
+        P = [set(self.final_states), self.states - self.final_states]
+
+        #  Función auxiliar: dado un estado, devuelve en qué grupo está
+        def grupo_de(estado):
+            for i, grupo in enumerate(P):
+                if estado in grupo:
+                    return i
+            return None
+
+        #  Refinamos hasta que la partición no cambie
+        cambio = True
+        while cambio:
+            cambio = False
+            nueva_P = []
+            for grupo in P:
+                # Subdividimos este grupo según las transiciones que llevan a otros grupos
+                represent = next(iter(grupo))  # tomamos un representante
+                subgrupos = {}  # key = firma de transiciones, value = conjunto de estados
+
+                for estado in grupo:
+                    # Creamos una firma: para cada símbolo, a qué grupo va
+                    firma = tuple(
+                        grupo_de(self.transitions[estado].get(simbolo))
+                        if simbolo in self.transitions[estado] else None
+                        for simbolo in sorted(self.alphabet)
+                    )
+                    subgrupos.setdefault(firma, set()).add(estado)
+
+                # Si se dividió en más de un subconjunto, hubo cambio
+                if len(subgrupos) > 1:
+                    cambio = True
+
+                nueva_P.extend(subgrupos.values())
+
+            P = nueva_P
+
+        #  Construimos el nuevo AFD mínimo
+        afd_min = AFD()
+        # Creamos un nuevo estado por grupo
+        representativos = {frozenset(grupo): f"Q{i}" for i, grupo in enumerate(P)}
+
+        # Agregamos los estados al nuevo autómata
+        for grupo, nombre in representativos.items():
+            es_final = any(e in self.final_states for e in grupo)
+            afd_min.add_state(nombre, final=es_final)
+            # el inicial si corresponde
+            if self.initial_state in grupo:
+                afd_min.mark_initial_state(nombre)
+
+        #  Agregamos transiciones entre los nuevos estados
+        for grupo, nombre in representativos.items():
+            represent = next(iter(grupo))
+            for simbolo in self.alphabet:
+                if simbolo in self.transitions[represent]:
+                    destino = self.transitions[represent][simbolo]
+                    # buscamos el grupo al que pertenece ese destino
+                    for g2, nombre2 in representativos.items():
+                        if destino in g2:
+                            afd_min.add_transition(nombre, nombre2, simbolo)
+                            break
+
+        afd_min.alphabet = set(self.alphabet)
+        return afd_min
+
     
     # lo hicimos nosotros, los pibes cantina
     def acepta(self,word:str)-> bool: 

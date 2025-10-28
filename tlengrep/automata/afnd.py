@@ -15,6 +15,8 @@ class SpecialSymbol(Enum):
 class AFND(AF):
     """Autómata finito no determinístico (con transiciones lambda)."""
 
+    
+
     def add_transition(self, state1: Hashable, state2: Hashable, char: Union[str, SpecialSymbol]):
         """Agrega una transición al autómata."""
         if state1 not in self.states:
