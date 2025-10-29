@@ -1,0 +1,44 @@
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q2 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q2 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q2 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q2 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+FAILED test_regex.py::TestRegex::test_min_afd_size[r08:a|(bc)] - ValueError: ...
+FAILED test_regex.py::TestRegex::test_min_afd_size[r15:a|(b+)] - ValueError: ...
