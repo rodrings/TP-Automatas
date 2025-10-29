@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ============================= test session starts ==============================
 platform linux -- Python 3.13.3, pytest-7.4.1, pluggy-1.6.0
 rootdir: /home/agus/Escritorio/Facultad/Materias/TLeng (2c 2025)/tp1/tlengrep
@@ -5599,3 +5600,49 @@ FAILED test_regex.py::TestRegex::test_min_afd_size[r31:(((a|b)*)c)|(d|e)] - V...
 FAILED test_regex.py::TestRegex::test_min_afd_size[r32:a|(b|(c|(d|(e|(f|(g|(h|(i|(j|(k|(l|(m|(n|(o|(p|(q|(r|(s|(t|(u|(v|(w|(x|(y|(z|∅)))))))))))))))))))))))))]
 FAILED test_regex.py::TestRegex::test_min_afd_size[r33:((a|b)*)((c|a)*)] - Va...
 ======================== 57 failed, 11 passed in 1.29s =========================
+=======
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q2 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q2 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q2 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q2 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+>           raise ValueError(f"El estado {state1} no pertenece al autómata.")
+E           ValueError: El estado q3 no pertenece al autómata.
+../automata/afnd.py:23: ValueError
+FAILED test_regex.py::TestRegex::test_min_afd_size[r08:a|(bc)] - ValueError: ...
+FAILED test_regex.py::TestRegex::test_min_afd_size[r15:a|(b+)] - ValueError: ...
+>>>>>>> c156e40ce52dfda5a48ad70439a4c7b51a62d7ae

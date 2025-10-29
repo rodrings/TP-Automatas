@@ -16,92 +16,105 @@ class AFD(AF):
         self.transitions[state1][char] = state2
         self.alphabet.add(char)
 
-    def complete(self):
-        t = "t"     # Estado trampa
-        self.add_state(t)
-        for a in self.alphabet:
-            self.add_transition(t, t, a)    # Completo t con transiciones a si mismo
+    # def complete(self):
+    #     t = "t"     # Estado trampa
+    #     self.add_state(t)
+    #     for a in self.alphabet:
+    #         self.add_transition(t, t, a)    # Completo t con transiciones a si mismo
 
-        for q in self.states:   # Para cada estado
-            for a in self.alphabet: # Para cada simbolo del alfabeto
-                if self.transitions[q][a] is None:  # Si no hay una transicion desde q por a
-                    self.add_transition(q, t, a)    # La añado y la mando a t
+    #     for q in self.states:   # Para cada estado
+    #         for a in self.alphabet: # Para cada simbolo del alfabeto
+    #             if self.transitions[q][a] is None:  # Si no hay una transicion desde q por a
+    #                 self.add_transition(q, t, a)    # La añado y la mando a t
         
-        self.normalize_states()
+    #     self.normalize_states()
 
     def minimize(self):
         """Minimiza el autómata determinístico usando el algoritmo clásico de partición."""
-
-        # Si no hay estados o solo hay uno, no hay nada que minimizar
-        if len(self.states) <= 1:
+        if len(self.states) <= 1: 
             return self
+        # metemeos estado trampa explícito
+        trap = None
+        for s in self.states:
+            if all(self.transitions[s].get(a) == s for a in self.alphabet):
+                trap = s
+                break
+            
+        if trap is None:
+            trap = "TRAP"
+            self.states.add(trap)
+            self.transitions[trap] = {a: trap for a in self.alphabet}
+            # Y todos los estados que no tienen transición definida van al trap
+            for s in self.states:
+                for a in self.alphabet:
+                    if a not in self.transitions[s]:
+                        self.transitions[s][a] = trap
 
-        #  Partición inicial: finales y no finales
-        P = [set(self.final_states), self.states - self.final_states]
 
-        #  Función auxiliar: dado un estado, devuelve en qué grupo está
-        def grupo_de(estado):
-            for i, grupo in enumerate(P):
-                if estado in grupo:
-                    return i
-            return None
+                # Si no hay estados o solo hay uno, no hay nada que minimizar
+                if len(self.states) <= 1:
+                    return self
 
-        #  Refinamos hasta que la partición no cambie
-        cambio = True
-        while cambio:
-            cambio = False
-            nueva_P = []
-            for grupo in P:
-                # Subdividimos este grupo según las transiciones que llevan a otros grupos
-                represent = next(iter(grupo))  # tomamos un representante
-                subgrupos = {}  # key = firma de transiciones, value = conjunto de estados
+                alfabeto = list(self.alphabet)
 
-                for estado in grupo:
-                    # Creamos una firma: para cada símbolo, a qué grupo va
-                    firma = tuple(
-                        grupo_de(self.transitions[estado].get(simbolo))
-                        if simbolo in self.transitions[estado] else None
-                        for simbolo in sorted(self.alphabet)
-                    )
-                    subgrupos.setdefault(firma, set()).add(estado)
+        # --- Partición inicial ---
+        grupo = {}
+        for estado in self.states:
+            grupo[estado] = 0 if estado in self.final_states else 1
 
-                # Si se dividió en más de un subconjunto, hubo cambio
-                if len(subgrupos) > 1:
-                    cambio = True
+        # --- Iterar refinando grupos ---
+        while True:
+            nuevas_particiones = {}
+            for estado in self.states:
+                # Construyo la "firma" del estado (a qué grupo va cada símbolo)
+                firma = tuple(
+                    grupo.get(self.transitions[estado].get(a, None), None)
+                    for a in alfabeto
+                )
+                clave = (grupo[estado], firma)
+                if clave not in nuevas_particiones:
+                    nuevas_particiones[clave] = []
+                nuevas_particiones[clave].append(estado)
 
-                nueva_P.extend(subgrupos.values())
+            # Nuevo mapeo estado → grupo
+            nuevo_grupo = {}
+            for i, estados in enumerate(nuevas_particiones.values()):
+                for e in estados:
+                    nuevo_grupo[e] = i
 
-            P = nueva_P
+            # Si no cambió la partición, terminamos
+            if nuevo_grupo == grupo:
+                break
+            grupo = nuevo_grupo
 
-        #  Construimos el nuevo AFD mínimo
-        afd_min = AFD()
-        # Creamos un nuevo estado por grupo
-        representativos = {frozenset(grupo): f"Q{i}" for i, grupo in enumerate(P)}
+        # --- Construir AFD minimizado ---
+        afd = AFD()
+        afd.alphabet = set(alfabeto)
 
-        # Agregamos los estados al nuevo autómata
-        for grupo, nombre in representativos.items():
-            es_final = any(e in self.final_states for e in grupo)
-            afd_min.add_state(nombre, final=es_final)
-            # el inicial si corresponde
-            if self.initial_state in grupo:
-                afd_min.mark_initial_state(nombre)
+        # Crear los nuevos estados (uno por grupo)
+        for i in set(grupo.values()):
+            afd.add_state(f"q{i}")
 
-        #  Agregamos transiciones entre los nuevos estados
-        for grupo, nombre in representativos.items():
-            represent = next(iter(grupo))
-            for simbolo in self.alphabet:
-                if simbolo in self.transitions[represent]:
-                    destino = self.transitions[represent][simbolo]
-                    # buscamos el grupo al que pertenece ese destino
-                    for g2, nombre2 in representativos.items():
-                        if destino in g2:
-                            afd_min.add_transition(nombre, nombre2, simbolo)
-                            break
+        # Marcar inicial
+        afd.mark_initial_state(f"q{grupo[self.initial_state]}")
 
-        afd_min.alphabet = set(self.alphabet)
-        return afd_min
+        # Marcar finales
+        for f in self.final_states:
+            afd.final_states.add(f"q{grupo[f]}")
 
-    
+        # Crear transiciones entre grupos
+        for s in self.states:
+            for a, dest in self.transitions[s].items():
+                if dest is not None:
+                    origen = f"q{grupo[s]}"
+                    destino = f"q{grupo[dest]}"
+                    afd.add_transition(origen, destino, a)
+
+        afd.normalize_states()
+        return afd
+
+        
+
     # lo hicimos nosotros, los pibes cantina
     def acepta(self,word:str)-> bool: 
             # ej: de transitions ( dict de dicts) -> {'q0': {'a': 'q1', 'b': 'q0'}}

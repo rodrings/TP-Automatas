@@ -135,17 +135,45 @@ class Concat(RegEx):
     def to_afnd(self) -> AFND:
         afnd1 = self.exp1.to_afnd()
         afnd2 = self.exp2.to_afnd()
-        
-        finales = afnd1.final_states.copy()
 
-        for state in finales:
-            afnd1.add_transition(state, afnd2.initial_state,SpecialSymbol.Lambda)
-            afnd1.final_states.remove(state)
+        #Le agregamos un sufijo a los estados de la segunda parte de la expresion para hacer que no choquen con los del primero
+        sufijo = "_2"
+        renombrados = {}
+        for s in list(afnd2.states):
+            new_name = f"{s}{sufijo}"
+            while new_name in afnd1.states or new_name in renombrados.values():
+                new_name += "_"
+            renombrados[s] = new_name
+
+        #Aca agregamos los nuevos nombres a los estados de la segunda parte
+        for old, new in renombrados.items():
+            if old != new:
+                afnd2._rename_state(old, new)
+
+        #Hacemos una copia de los estados finales de afnd1
+        originales_finales = afnd1.final_states.copy()
+
+        # Ahora unimos afnd2 en afnd1 
+        for s in afnd2.states:
+            afnd1.add_state(s, final=(s in afnd2.final_states))
+
+        # Copiamos las transiciones y alfabeto
+        for s, trans in afnd2.transitions.items():
+            afnd1.transitions[s] = afnd1.transitions.get(s, {})
+            for c, dest in trans.items():
+                afnd1.transitions[s][c] = set(dest) if isinstance(dest, set) else dest
+
         
-        afnd1.final_states = afnd2.final_states
-        afnd1.states |= afnd2.states
-        afnd1.transitions.update(afnd2.transitions)
+
+        # Conectamos solo los finales originales de afnd1 con el inicial renombrado de afnd2 y sacamos los finales de afnd1
+        for state in originales_finales:
+            afnd1.add_transition(state, afnd2.initial_state, SpecialSymbol.Lambda)
+            if state in afnd1.final_states:
+                afnd1.final_states.remove(state)
+
+
         afnd1.alphabet |= afnd2.alphabet
+        afnd1.final_states = set(afnd2.final_states)
 
         afnd1.normalize_states()
         return afnd1
@@ -175,43 +203,44 @@ class Union(RegEx):
         
         # Normalizamos ambos autómatas antes de combinarlos
         afnd1.normalize_states()
+        afnd2.normalize_states()
     
         afnd = AFND()
 
-        # Nuevo estado inicial
-        s0 = "q0"
-        s1 = "q1"
-        afnd.add_state(s0)
-        afnd.add_state(s1,True)
-        afnd.mark_initial_state(s0)
+        init = "init"
+        afnd.add_state(init)
+        afnd.mark_initial_state(init)
+        
+        # Hago rename de todos los estados de afnd2
+        for state in afnd2.states:
+            new_name = "_" + state
+            afnd2._rename_state(state, new_name)
+        
+        # Agrego todos los estados
+        for state in (afnd1.states | afnd2.states):
+            afnd.add_state(state)
 
-        afnd.add_transition(s0, afnd1.initial_state, SpecialSymbol.Lambda)
-        afnd.add_transition(s0, afnd2.initial_state, SpecialSymbol.Lambda)
+        # Marco los estados finales originales como finales
+        afnd.final_states = afnd1.final_states | afnd2.final_states
 
-        finales1 = afnd1.final_states
-        finales2 = afnd2.final_states
+        # Agrego una transicion lambda desde 'init' a los iniciales
+        afnd.add_transition(init, afnd1.initial_state, SpecialSymbol.Lambda)
+        afnd.add_transition(init, afnd2.initial_state, SpecialSymbol.Lambda)
 
-        for f in finales1 | finales2:
-            afnd.add_transition(f, s1, SpecialSymbol.Lambda)
+        # Concateno los alfabetos
+        afnd.alphabet = afnd1.alphabet | afnd2.alphabet
 
-        #  Agregamos los estados
-        for s in afnd1.states | afnd2.states:
-            if s not in afnd.states:
-                afnd.add_state(s, final=(s in afnd1.final_states or s in afnd2.final_states))
-
-        #  Copiamos las transiciones del afnd1
+        # Agregar todas las transiciones de afnd1
         for s, trans in afnd1.transitions.items():
-            afnd.transitions[s] = afnd.transitions.get(s, {})
-            afnd.transitions[s].update(trans)
+            afnd.transitions[s] = afnd1.transitions.get(s, {})
+            for c, dest in trans.items():
+                afnd1.transitions[s][c] = set(dest) if isinstance(dest, set) else dest
 
-        #  Copiamos las transiciones del afnd2
+        # Agregar todas las transiciones de afnd2
         for s, trans in afnd2.transitions.items():
-            afnd.transitions[s] = afnd.transitions.get(s, {})
-            afnd.transitions[s].update(trans)
-
-        #  Combinamos alfabetos
-        afnd.alphabet |= afnd1.alphabet | afnd2.alphabet
-
+            afnd.transitions[s] = afnd2.transitions.get(s, {})
+            for c, dest in trans.items():
+                afnd.transitions[s][c] = set(dest) if isinstance(dest, set) else dest
 
         # Normalizamos el autómata final
         afnd.normalize_states()
@@ -247,14 +276,7 @@ class Star(RegEx):
         for qf in af_sub.final_states:
             af_sub.add_transition(qf, q0, SpecialSymbol.Lambda)
         
-        """
-        Dudoso esto que hice. La idea es que para considerar el estado vacio y aprovechar que
-        tengo una transicion lambda de todos los estados finales al inicial, simplemente me
-        quedo como único estado final el estado inicial.
-        """
-        af_sub.final_states = {q0}       
-
-        af_sub.normalize_states()
+        af_sub.final_states = {q0}
         return af_sub
 
     def _atomic(self):
