@@ -134,18 +134,46 @@ class Concat(RegEx):
     def to_afnd(self) -> AFND:
         afnd1 = self.exp1.to_afnd()
         afnd2 = self.exp2.to_afnd()
+
+        #Le agregamos un sufijo a los estados de la segunda parte de la expresion para hacer que no choquen con los del primero
+        sufijo = "_2"
+        renombrados = {}
+        for s in list(afnd2.states):
+            new_name = f"{s}{sufijo}"
+            while new_name in afnd1.states or new_name in renombrados.values():
+                new_name += "_"
+            renombrados[s] = new_name
+
+        #Aca agregamos los nuevos nombres a los estados de la segunda parte
+        for old, new in renombrados.items():
+            if old != new:
+                afnd2._rename_state(old, new)
+
+        #Hacemos una copia de los estados finales de afnd1
+        originales_finales = afnd1.final_states.copy()
+
+        # Ahora unimos afnd2 en afnd1 
+        for s in afnd2.states:
+            afnd1.add_state(s, final=(s in afnd2.final_states))
+
+        # Copiamos las transiciones y alfabeto
+        for s, trans in afnd2.transitions.items():
+            afnd1.transitions[s] = afnd1.transitions.get(s, {})
+            for c, dest in trans.items():
+                afnd1.transitions[s][c] = set(dest) if isinstance(dest, set) else dest
+
         
 
-        finales = afnd1.final_states.copy()
+        # Conectamos solo los finales originales de afnd1 con el inicial renombrado de afnd2 y sacamos los finales de afnd1
+        for state in originales_finales:
+            afnd1.add_transition(state, afnd2.initial_state, SpecialSymbol.Lambda)
+            if state in afnd1.final_states:
+                afnd1.final_states.remove(state)
 
-        for state in finales:
-            afnd1.add_transition(state, afnd2.initial_state,SpecialSymbol.Lambda)
-            afnd1.final_states.remove(state)
-        
-        afnd1.final_states = afnd2.final_states
-        afnd1.states |= afnd2.states
-        afnd1.transitions.update(afnd2.transitions)
+
         afnd1.alphabet |= afnd2.alphabet
+        afnd1.final_states = set(afnd2.final_states)
+
         afnd1.normalize_states()
         return afnd1
 
