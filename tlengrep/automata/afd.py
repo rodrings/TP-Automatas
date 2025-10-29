@@ -16,11 +16,24 @@ class AFD(AF):
         self.transitions[state1][char] = state2
         self.alphabet.add(char)
 
+    def complete(self):
+        t = "t"     # Estado trampa
+        self.add_state(t)
+        for a in self.alphabet:
+            self.add_transition(t, t, a)    # Completo t con transiciones a si mismo
+
+        for q in self.states:   # Para cada estado
+            for a in self.alphabet: # Para cada simbolo del alfabeto
+                if self.transitions[q][a] is None:  # Si no hay una transicion desde q por a
+                    self.add_transition(q, t, a)    # La añado y la mando a t
+        
+        self.normalize_states()
+
     def minimize(self):
         """Minimiza el autómata determinístico usando el algoritmo clásico de partición."""
 
         # Si no hay estados o solo hay uno, no hay nada que minimizar
-        if not self.states or len(self.states) == 1:
+        if len(self.states) <= 1:
             return self
 
         #  Partición inicial: finales y no finales

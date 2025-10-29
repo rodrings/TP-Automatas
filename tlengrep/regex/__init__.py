@@ -75,7 +75,7 @@ class Lambda(RegEx):
     """Expresión regular que denota el lenguaje de la cadena vacía (Λ)."""
 
     def naive_match(self, word: str):
-        return word == ""
+        return word == "λ"
 
     def to_afnd(self) -> AFND:
         afnd = AFND()
@@ -109,6 +109,7 @@ class Char(RegEx):
         afnd.add_state(s1,True)
         afnd.mark_initial_state(s0)
         afnd.add_transition(s0, s1, self.char)
+
         return afnd
 
     def _atomic(self):
@@ -135,7 +136,6 @@ class Concat(RegEx):
         afnd1 = self.exp1.to_afnd()
         afnd2 = self.exp2.to_afnd()
         
-
         finales = afnd1.final_states.copy()
 
         for state in finales:
@@ -146,6 +146,7 @@ class Concat(RegEx):
         afnd1.states |= afnd2.states
         afnd1.transitions.update(afnd2.transitions)
         afnd1.alphabet |= afnd2.alphabet
+
         afnd1.normalize_states()
         return afnd1
 
@@ -213,6 +214,7 @@ class Union(RegEx):
 
 
         # Normalizamos el autómata final
+        afnd.normalize_states()
         return afnd
     
     def _atomic(self):
@@ -241,30 +243,19 @@ class Star(RegEx):
         af_sub = self.exp.to_afnd()
         af_sub.normalize_states()
 
-        af = AFND()
-        s0 = "q0"
-        s_final = "qf"
-        af.add_state(s0)
-        af.add_state(s_final,True)
-        af.mark_initial_state(s0)
-
-        # Copiamos estados y transiciones del sub-AFND
-        for s in af_sub.states:
-            af.add_state(s, final=(s in af_sub.final_states))
-
-        af.transitions.update(af_sub.transitions)
-        af.alphabet |= af_sub.alphabet
-
-        # Conectamos con λ
-        af.add_transition(s0, s_final, SpecialSymbol.Lambda)
-        af.add_transition(s0, af_sub.initial_state, SpecialSymbol.Lambda)
-
-        for f in af_sub.final_states:
-            af.add_transition(f, s_final, SpecialSymbol.Lambda)
-            af.add_transition(f, af_sub.initial_state, SpecialSymbol.Lambda)
+        q0 = af_sub.initial_state
+        for qf in af_sub.final_states:
+            af_sub.add_transition(qf, q0, SpecialSymbol.Lambda)
         
+        """
+        Dudoso esto que hice. La idea es que para considerar el estado vacio y aprovechar que
+        tengo una transicion lambda de todos los estados finales al inicial, simplemente me
+        quedo como único estado final el estado inicial.
+        """
+        af_sub.final_states = {q0}       
 
-        return af
+        af_sub.normalize_states()
+        return af_sub
 
     def _atomic(self):
         return False

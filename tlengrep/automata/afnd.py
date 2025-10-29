@@ -93,6 +93,7 @@ class AFND(AF):
                 # Agregamos la transición al AFD
                 afd.add_transition(actual, nuevo_conjunto, simbolo)
 
+        afd.normalize_states()
         return afd
         
 
