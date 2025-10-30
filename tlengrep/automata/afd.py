@@ -16,46 +16,56 @@ class AFD(AF):
         self.transitions[state1][char] = state2
         self.alphabet.add(char)
 
-    # def complete(self):
-    #     t = "t"     # Estado trampa
-    #     self.add_state(t)
-    #     for a in self.alphabet:
-    #         self.add_transition(t, t, a)    # Completo t con transiciones a si mismo
+    def complete(self):
+         t = "t"     # Estado trampa
+         self.add_state(t)
+         for a in self.alphabet:
+             self.add_transition(t, t, a)    # Completo t con transiciones a si mismo
 
-    #     for q in self.states:   # Para cada estado
-    #         for a in self.alphabet: # Para cada simbolo del alfabeto
-    #             if self.transitions[q][a] is None:  # Si no hay una transicion desde q por a
-    #                 self.add_transition(q, t, a)    # La añado y la mando a t
+         for q in self.states:   # Para cada estado
+             for a in self.alphabet: # Para cada simbolo del alfabeto
+                 if self.transitions[q][a] is None:  # Si no hay una transicion desde q por a
+                     self.add_transition(q, t, a)    # La añado y la mando a t
         
-    #     self.normalize_states()
+         self.normalize_states()
 
     def minimize(self):
         """Minimiza el autómata determinístico usando el algoritmo clásico de partición."""
-        if len(self.states) <= 1: 
+        if len(self.states) <= 1:
             return self
-        # metemeos estado trampa explícito
+
+        # Copiamos el alfabeto a lista para orden fijo
+        alfabeto = list(self.alphabet)
+
+        # Buscamos un estado trampa (si existe)
         trap = None
-        for s in self.states:
-            if all(self.transitions[s].get(a) == s for a in self.alphabet):
+        for s in list(self.states):
+            if all(self.transitions.get(s, {}).get(a) == s for a in alfabeto):
                 trap = s
                 break
-            
+
+        # Si no existe, lo creamos y aseguramos que todas las transiciones
+        # estén definidas (apuntando al trap cuando faltan)
         if trap is None:
             trap = "TRAP"
-            self.states.add(trap)
-            self.transitions[trap] = {a: trap for a in self.alphabet}
-            # Y todos los estados que no tienen transición definida van al trap
-            for s in self.states:
-                for a in self.alphabet:
-                    if a not in self.transitions[s]:
-                        self.transitions[s][a] = trap
+            # asegurar nombre único para trap
+            i = 0
+            base = trap
+            while trap in self.states:
+                i += 1
+                trap = f"{base}_{i}"
+            self.add_state(trap)
+            # inicializar transitions del trap hacia sí mismo para cada símbolo
+            self.transitions[trap] = {a: trap for a in alfabeto}
 
-
-                # Si no hay estados o solo hay uno, no hay nada que minimizar
-                if len(self.states) <= 1:
-                    return self
-
-                alfabeto = list(self.alphabet)
+            # Para cada estado existente, completar transiciones faltantes hacia trap
+            for s in list(self.states):
+                # skip el trap recién agregado
+                if s == trap:
+                    continue
+                for a in alfabeto:
+                    if a not in self.transitions.get(s, {}):
+                        self.transitions.setdefault(s, {})[a] = trap
 
         # --- Partición inicial ---
         grupo = {}

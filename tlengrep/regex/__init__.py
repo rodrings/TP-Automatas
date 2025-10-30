@@ -1,4 +1,6 @@
 from abc import ABC, abstractmethod
+import os
+from copy import deepcopy
 
 from automata import AFND
 from automata.afnd import SpecialSymbol
@@ -28,8 +30,16 @@ class RegEx(ABC):
         pass
 
     def match(self, word: str) -> bool:
-        """Indica si la expresión regular acepta la cadena dada."""
-        afnd = self.to_afnd()
+        """Indica si la expresión regular acepta la cadena dada.
+
+        Si está definida la variable de entorno `TLENGREP_USE_NAIVE` (1/true),
+        usa la implementación naive para medir tiempos comparativos.
+        """
+        use_naive = os.getenv("TLENGREP_USE_NAIVE", "0").lower() in ("1", "true", "yes")
+        if use_naive:
+            return self.naive_match(word)
+
+        afnd = self.afnd()
         afd = afnd.determinize()
         return afd.acepta(word)
     # faltaria hacer el metodo acepta
@@ -38,6 +48,18 @@ class RegEx(ABC):
     def to_afnd(self) -> AFND:
         """Convierte la expresión regular a un AFND."""
         pass
+
+    def afnd(self) -> AFND:
+        """Devuelve un AFND construido para esta expresión.
+
+        Se almacena en caché para evitar recomputaciones costosas. Se devuelve
+        una copia profunda del AFND caché para que el llamador pueda mutarlo
+        sin afectar la copia guardada.
+        """
+        if not hasattr(self, "_afnd_cache") or self._afnd_cache is None:
+            self._afnd_cache = self.to_afnd()
+        # devolvemos una copia profunda para evitar efectos colaterales
+        return deepcopy(self._afnd_cache)
 
     @abstractmethod
     def _atomic(self) -> bool:
@@ -133,8 +155,8 @@ class Concat(RegEx):
         return False
 
     def to_afnd(self) -> AFND:
-        afnd1 = self.exp1.to_afnd()
-        afnd2 = self.exp2.to_afnd()
+        afnd1 = self.exp1.afnd()
+        afnd2 = self.exp2.afnd()
 
         #Le agregamos un sufijo a los estados de la segunda parte de la expresion para hacer que no choquen con los del primero
         sufijo = "_2"
@@ -197,52 +219,60 @@ class Union(RegEx):
         return self.exp1.naive_match(word) or self.exp2.naive_match(word)
 
     def to_afnd(self) -> AFND:
-        afnd1 = self.exp1.to_afnd()
-        afnd2 = self.exp2.to_afnd()
+        # Construye el AFND de la unión aplastando uniones anidadas y copiando
+        # cada autómata hijo en una sola pasada. Esto evita renombrados
+        # repetidos en árboles de uniones (p. ej. a|(b|(c|...))) y reduce la
+        # sobrecarga al no mutar los AFND originales.
 
-        
-        # Normalizamos ambos autómatas antes de combinarlos
-        afnd1.normalize_states()
-        afnd2.normalize_states()
-    
+        # Recolectar todas las subexpresiones que participan en la unión
+        partes = []
+        def _collect(expr):
+            if isinstance(expr, Union):
+                _collect(expr.exp1)
+                _collect(expr.exp2)
+            else:
+                partes.append(expr)
+
+        _collect(self)
+
         afnd = AFND()
-
         init = "init"
         afnd.add_state(init)
         afnd.mark_initial_state(init)
-        
-        # Hago rename de todos los estados de afnd2
-        for state in afnd2.states:
-            new_name = "_" + state
-            afnd2._rename_state(state, new_name)
-        
-        # Agrego todos los estados
-        for state in (afnd1.states | afnd2.states):
-            afnd.add_state(state)
 
-        # Marco los estados finales originales como finales
-        afnd.final_states = afnd1.final_states | afnd2.final_states
+        # Copiamos cada autómata hijo en una única estructura resultado,
+        # asignando nombres únicos por hijo para evitar colisiones.
+        for idx, parte in enumerate(partes):
+            child = parte.afnd()
 
-        # Agrego una transicion lambda desde 'init' a los iniciales
-        afnd.add_transition(init, afnd1.initial_state, SpecialSymbol.Lambda)
-        afnd.add_transition(init, afnd2.initial_state, SpecialSymbol.Lambda)
+            # mapeo de nombres: aseguramos unicidad usando el índice del hijo
+            mapping = {}
+            for s in child.states:
+                new_name = f"_{idx}_{s}"
+                while new_name in afnd.states or new_name in mapping.values():
+                    new_name = f"_{new_name}"
+                mapping[s] = new_name
 
-        # Concateno los alfabetos
-        afnd.alphabet = afnd1.alphabet | afnd2.alphabet
+            # agregamos estados del hijo (con marca de finales correspondiente)
+            for old in child.states:
+                afnd.add_state(mapping[old], final=(old in child.final_states))
 
-        # Agregar todas las transiciones de afnd1
-        for s, trans in afnd1.transitions.items():
-            afnd.transitions[s] = afnd1.transitions.get(s, {})
-            for c, dest in trans.items():
-                afnd1.transitions[s][c] = set(dest) if isinstance(dest, set) else dest
+            # copiamos transiciones del hijo usando el mapeo
+            for s, trans in child.transitions.items():
+                new_s = mapping[s]
+                for c, dest in trans.items():
+                    if isinstance(dest, set):
+                        afnd.transitions[new_s].setdefault(c, set()).update({mapping[d] for d in dest})
+                    else:
+                        afnd.transitions[new_s].setdefault(c, set()).add(mapping[dest])
 
-        # Agregar todas las transiciones de afnd2
-        for s, trans in afnd2.transitions.items():
-            afnd.transitions[s] = afnd2.transitions.get(s, {})
-            for c, dest in trans.items():
-                afnd.transitions[s][c] = set(dest) if isinstance(dest, set) else dest
+            # conectamos el estado inicial global con el inicial mapeado del hijo
+            afnd.add_transition(init, mapping[child.initial_state], SpecialSymbol.Lambda)
 
-        # Normalizamos el autómata final
+            # unimos alfabetos
+            afnd.alphabet |= child.alphabet
+
+        # Normalizamos el autómata resultado para mantener nombres consistentes
         afnd.normalize_states()
         return afnd
     
@@ -269,7 +299,7 @@ class Star(RegEx):
         return False
 
     def to_afnd(self) -> AFND:
-        af_sub = self.exp.to_afnd()
+        af_sub = self.exp.afnd()
         af_sub.normalize_states()
 
         q0 = af_sub.initial_state

@@ -45,39 +45,47 @@ class AF(ABC):
 
         Modifica el autómata (no crea una copia) y devuelve el autómata modificado.
         """
-        new_names = {}
+        # Reconstrucción rápida y determinista del autómata renombrando todos
+        # los estados de una sola vez en lugar de hacer renombres in-place
+        # repetidos. Esto es más eficiente para autómatas grandes.
+
+        if not self.states:
+            return self
+
+        # Orden determinista: inicial (si existe) primero, luego el resto en
+        # el orden de iteración (estable en sets a partir de Python 3.7+ no
+        # garantizado, pero sirve para consistencia local). Si se desea orden
+        # estable entre ejecuciones, cambiar por sorted(self.states).
+        ordered = []
         if self.initial_state is not None:
-            new_names[self.initial_state] = "q0"
-        for i, state in enumerate(self.states - {self.initial_state}):
-            if state not in new_names:
-                new_names[state] = f"q{i + 1}"
+            ordered.append(self.initial_state)
+        for s in self.states:
+            if s != self.initial_state:
+                ordered.append(s)
 
-        # Ordenamos los estados para hacer el renombre sin pisar ninguno
-        ordered_new_names = []
-        while len(new_names) > 0:
-            for old_name, new_name in new_names.items():
-                if old_name == new_name or new_name not in new_names.keys():
-                    ordered_new_names.append([old_name, new_name, False])
-                    del new_names[old_name]
-                    break
-            else:
-                # Detectamos un loop entre las operaciones de renombre
-                # Hay que usar un nombre temporal
-                old_name, new_name = next(iter(new_names.items()))
-                ordered_new_names.append([old_name, new_name, True])
-                del new_names[old_name]
+        # Mapeo viejo -> nuevo: q0, q1, q2, ...
+        mapping = {old: f"q{i}" for i, old in enumerate(ordered)}
 
-        # Realizamos el renombre
-        for old_name, new_name, use_temp in ordered_new_names:
-            if use_temp:
-                while new_name in self.states:
-                    new_name = f"temp:{new_name}"
-            self._rename_state(old_name, new_name)
+        # Reconstruir estructuras usando el mapeo
+        new_states = set(mapping.values())
+        new_transitions = {}
+        for old_s in ordered:
+            new_s = mapping[old_s]
+            new_transitions[new_s] = {}
+            for char, dest in self.transitions.get(old_s, {}).items():
+                if isinstance(dest, set):
+                    new_transitions[new_s][char] = {mapping[d] for d in dest}
+                else:
+                    new_transitions[new_s][char] = mapping[dest]
 
-        # Eliminamos los nombres temporales
-        for state in self.states:
-            if state.startswith("temp:"):
-                self._rename_state(state, state.split(":")[-1])
+        new_final_states = {mapping[s] for s in self.final_states}
+        new_initial = mapping[self.initial_state] if self.initial_state is not None else None
+
+        # Asignar estructuras reconstruidas
+        self.states = new_states
+        self.transitions = new_transitions
+        self.final_states = new_final_states
+        self.initial_state = new_initial
 
         return self
 
