@@ -200,61 +200,63 @@ class Union(RegEx):
         return self.exp1.naive_match(word) or self.exp2.naive_match(word)
 
     def to_afnd(self) -> AFND:
-        # Construye el AFND de la unión aplastando uniones anidadas y copiando
-        # cada autómata hijo en una sola pasada. Esto evita renombrados
-        # repetidos en árboles de uniones (p. ej. a|(b|(c|...))) y reduce la
-        # sobrecarga al no mutar los AFND originales.
+        """Construye un AFND que reconoce la unión de expresiones.
 
-        # Recolectar todas las subexpresiones que participan en la unión
+        """
+        #Aplanamos toda la expresion
         partes = []
-        def _collect(expr):
+        def aplanar(expr):
             if isinstance(expr, Union):
-                _collect(expr.exp1)
-                _collect(expr.exp2)
+                aplanar(expr.exp1)
+                aplanar(expr.exp2)
             else:
                 partes.append(expr)
-
-        _collect(self)
-
+        aplanar(self)
+        
+        #Creamos el AFND 
         afnd = AFND()
-        init = "init"
-        afnd.add_state(init)
-        afnd.mark_initial_state(init)
-
-        # Copiamos cada autómata hijo en una única estructura resultado,
-        # asignando nombres únicos por hijo para evitar colisiones.
-        for idx, parte in enumerate(partes):
-            child = parte.to_afnd()
-
-            # mapeo de nombres: aseguramos unicidad usando el índice del hijo
-            mapping = {}
-            for s in child.states:
-                new_name = f"_{idx}_{s}"
-                while new_name in afnd.states or new_name in mapping.values():
-                    new_name = f"_{new_name}"
-                mapping[s] = new_name
-
-            # agregamos estados del hijo (con marca de finales correspondiente)
-            for old in child.states:
-                afnd.add_state(mapping[old], final=(old in child.final_states))
-
-            # copiamos transiciones del hijo usando el mapeo
-            for s, trans in child.transitions.items():
-                new_s = mapping[s]
-                for c, dest in trans.items():
-                    if isinstance(dest, set):
-                        afnd.transitions[new_s].setdefault(c, set()).update({mapping[d] for d in dest})
-                    else:
-                        afnd.transitions[new_s].setdefault(c, set()).add(mapping[dest])
-
-            # conectamos el estado inicial global con el inicial mapeado del hijo
-            afnd.add_transition(init, mapping[child.initial_state], SpecialSymbol.Lambda)
-
-            # unimos alfabetos
-            afnd.alphabet |= child.alphabet
-
-        # Normalizamos el autómata resultado para mantener nombres consistentes
-        afnd.normalize_states()
+        q0 = "q0"
+        afnd.add_state(q0)
+        afnd.mark_initial_state(q0)
+        
+        
+        alfabeto_total = set()
+        
+        #Procesamos las partes y agregamos las palabras al alfabeto del afnd
+        for i, expr in enumerate(partes):
+            #Generar AFND y extraer estructura
+            sub = expr.to_afnd()
+            alfabeto_total |= sub.alphabet
+            nombres = {s: f"{i}_{s}" for s in sub.states}
+            
+            #Agregar estados
+            for s in sub.states:
+                afnd.add_state(
+                    nombres[s],
+                    final=(s in sub.final_states)
+                )
+            #Procesar transiciones agrupadas por símbolo
+            for origen, trans in sub.transitions.items():
+                origen_nuevo = nombres[origen]
+                for simbolo, destinos in trans.items():
+                    if not isinstance(destinos, set):
+                        destinos = {destinos}
+                    # Agregar todas las transiciones del símbolo
+                    for d in destinos:
+                        afnd.add_transition(
+                            origen_nuevo,
+                            nombres[d],
+                            simbolo
+                        )
+            
+            # Conectar al estado inicial
+            afnd.add_transition(
+                q0,
+                nombres[sub.initial_state],
+                SpecialSymbol.Lambda
+            )
+        
+        afnd.alphabet = alfabeto_total
         return afnd
     
     def _atomic(self):
@@ -287,7 +289,14 @@ class Star(RegEx):
         for qf in af_sub.final_states:
             af_sub.add_transition(qf, q0, SpecialSymbol.Lambda)
         
-        af_sub.final_states = {q0}
+        """
+        Dudoso esto que hice. La idea es que para considerar el estado vacio y aprovechar que
+        tengo una transicion lambda de todos los estados finales al inicial, simplemente me
+        quedo como único estado final el estado inicial.
+        """
+        af_sub.final_states = {q0}       
+
+        af_sub.normalize_states()
         return af_sub
 
     def _atomic(self):

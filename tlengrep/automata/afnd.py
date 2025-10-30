@@ -68,7 +68,7 @@ class AFND(AF):
             actual = pendientes.pop()
 
             for simbolo in self.alphabet:
-                # alcanzables por 'simbolo' desde cualquiera en 'actual'
+                # alcanzables por simbolo desde cualquiera en actual
                 alcanzables = set()
                 for estado in actual:
                     # unimos
@@ -93,7 +93,7 @@ class AFND(AF):
                 # Agregamos la transición al AFD
                 afd.add_transition(actual, nuevo_conjunto, simbolo)
 
-        afd.normalize_states()
+        
         return afd
         
 
