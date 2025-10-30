@@ -30,16 +30,8 @@ class RegEx(ABC):
         pass
 
     def match(self, word: str) -> bool:
-        """Indica si la expresión regular acepta la cadena dada.
-
-        Si está definida la variable de entorno `TLENGREP_USE_NAIVE` (1/true),
-        usa la implementación naive para medir tiempos comparativos.
-        """
-        use_naive = os.getenv("TLENGREP_USE_NAIVE", "0").lower() in ("1", "true", "yes")
-        if use_naive:
-            return self.naive_match(word)
-
-        afnd = self.afnd()
+        """Indica si la expresión regular acepta la cadena dada."""
+        afnd = self.to_afnd()
         afd = afnd.determinize()
         return afd.acepta(word)
     # faltaria hacer el metodo acepta
@@ -49,17 +41,6 @@ class RegEx(ABC):
         """Convierte la expresión regular a un AFND."""
         pass
 
-    def afnd(self) -> AFND:
-        """Devuelve un AFND construido para esta expresión.
-
-        Se almacena en caché para evitar recomputaciones costosas. Se devuelve
-        una copia profunda del AFND caché para que el llamador pueda mutarlo
-        sin afectar la copia guardada.
-        """
-        if not hasattr(self, "_afnd_cache") or self._afnd_cache is None:
-            self._afnd_cache = self.to_afnd()
-        # devolvemos una copia profunda para evitar efectos colaterales
-        return deepcopy(self._afnd_cache)
 
     @abstractmethod
     def _atomic(self) -> bool:
@@ -155,8 +136,8 @@ class Concat(RegEx):
         return False
 
     def to_afnd(self) -> AFND:
-        afnd1 = self.exp1.afnd()
-        afnd2 = self.exp2.afnd()
+        afnd1 = self.exp1.to_afnd()
+        afnd2 = self.exp2.to_afnd()
 
         #Le agregamos un sufijo a los estados de la segunda parte de la expresion para hacer que no choquen con los del primero
         sufijo = "_2"
@@ -243,7 +224,7 @@ class Union(RegEx):
         # Copiamos cada autómata hijo en una única estructura resultado,
         # asignando nombres únicos por hijo para evitar colisiones.
         for idx, parte in enumerate(partes):
-            child = parte.afnd()
+            child = parte.to_afnd()
 
             # mapeo de nombres: aseguramos unicidad usando el índice del hijo
             mapping = {}
@@ -299,7 +280,7 @@ class Star(RegEx):
         return False
 
     def to_afnd(self) -> AFND:
-        af_sub = self.exp.afnd()
+        af_sub = self.exp.to_afnd()
         af_sub.normalize_states()
 
         q0 = af_sub.initial_state
