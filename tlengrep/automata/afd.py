@@ -37,18 +37,22 @@ class AFD(AF):
         # Copiamos el alfabeto a lista para orden fijo
         alfabeto = list(self.alphabet)
 
-        # Buscamos un estado trampa (si existe)
-        trap = None
+        # Determinar si hace falta crear un estado trampa (si hay transiciones
+        # faltantes). Solo lo creamos si efectivamente hay símbolos sin
+        # transición desde algún estado.
+        need_trap = False
         for s in list(self.states):
-            if all(self.transitions.get(s, {}).get(a) == s for a in alfabeto):
-                trap = s
+            for a in alfabeto:
+                if a not in self.transitions.get(s, {}):
+                    need_trap = True
+                    break
+            if need_trap:
                 break
 
-        # Si no existe, lo creamos y aseguramos que todas las transiciones
-        # estén definidas (apuntando al trap cuando faltan)
-        if trap is None:
+        trap = None
+        if need_trap:
+            # crear un nombre único para el trap
             trap = "TRAP"
-            # asegurar nombre único para trap
             i = 0
             base = trap
             while trap in self.states:
@@ -60,7 +64,6 @@ class AFD(AF):
 
             # Para cada estado existente, completar transiciones faltantes hacia trap
             for s in list(self.states):
-                # skip el trap recién agregado
                 if s == trap:
                     continue
                 for a in alfabeto:
