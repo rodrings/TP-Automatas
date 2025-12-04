@@ -31,10 +31,18 @@ class RegEx(ABC):
 
     def match(self, word: str) -> bool:
         """Indica si la expresión regular acepta la cadena dada."""
-        afnd = self.to_afnd()
-        afd = afnd.determinize()
-        return afd.acepta(word)
-    # faltaria hacer el metodo acepta
+        # Guardar de forma dinamica el AFD determinizado por instancia de RegEx. Construir el AFND y
+        # determinizarlo es la parte costosa, y como el AFD resultante es inmutable
+        # respecto a las operaciones posteriores que se realizan
+        # Creamos el atributo de caché de forma lazy porque
+
+        cacheado = getattr(self, "_cacheado_afd", None)
+        if cacheado is None:
+            afnd = self.to_afnd()
+            cacheado = afnd.determinize()
+            # lo guardamos para reutilizarlo en futuras llamadas a match()
+            setattr(self, "_cacheado_afd", cacheado)
+        return cacheado.acepta(word)
 
     @abstractmethod
     def to_afnd(self) -> AFND:
