@@ -63,7 +63,7 @@ def test_union_star(case, strings):
 @pytest.mark.parametrize("case", cases, ids=lambda case: f"{case['name']}:{case['regex']}")
 def test_union_regexs(case, strings):
     """Para cada R pruebo la unión
-    con `a*` usando las cadenas provistas por la fixture `strings`.d
+    con `a*` usando las cadenas provistas por string
     """
     regex = case["regex"]
     should_match = case["should_match"]
