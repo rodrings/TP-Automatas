@@ -1,8 +1,8 @@
 from enum import Enum
 from typing import Hashable, Union
 
-from automata.af import AF
-from automata.afd import AFD
+from tlengrep.automata.af import AF
+from tlengrep.automata.afd import AFD
 
 
 __all__ = ["AFND"]

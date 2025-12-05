@@ -1,5 +1,5 @@
 from typing import Hashable
-from automata.af import AF
+from tlengrep.automata.af import AF
 
 __all__ = ["AFD"]
 
