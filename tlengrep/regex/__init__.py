@@ -36,13 +36,11 @@ class RegEx(ABC):
         # respecto a las operaciones posteriores que se realizan
         # Creamos el atributo de caché de forma lazy porque
 
-        cacheado = getattr(self, "_cacheado_afd", None)
-        if cacheado is None:
-            afnd = self.to_afnd()
-            cacheado = afnd.determinize()
+        
+        afnd = self.to_afnd()
+        afd = afnd.determinize()
             # lo guardamos para reutilizarlo en futuras llamadas a match()
-            setattr(self, "_cacheado_afd", cacheado)
-        return cacheado.acepta(word)
+        return afd.acepta(word)
 
     @abstractmethod
     def to_afnd(self) -> AFND:

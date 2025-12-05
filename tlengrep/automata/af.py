@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from tabulate import tabulate
+#from tabulate import tabulate
 from typing import Hashable
 
 
