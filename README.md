@@ -36,7 +36,7 @@ directorio `tlengrep`.
 ### Ejecución del programa
 El programa se ejecuta con el comando:
 ```bash
-python3 tlengrep.py [expresión regular] [archivo de entrada]
+python3 run_tlengrep.py [expresión regular] [archivo de entrada]
 ```
 
 - El argumento `expresión regular` indica la expresión regular a buscar y es
